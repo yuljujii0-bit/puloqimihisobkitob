@@ -3,6 +3,7 @@
 GET /            -> ilova sahifasi (static/index.html)
 GET  /api/data    -> tanlangan oy bo‘yicha ma’lumot.
 POST /api/expense -> ilovadan chiqim qilish (botdagi «Chiqim qo‘shish» bilan bir xil qoidalar).
+POST /api/income  -> ilovadan kirim qo‘shish (botdagi «Kirim qo‘shish» bilan bir xil: summa, izoh).
 Ikkalasi ham faqat bot egasi (ADMIN_ID) uchun. Sarlavha: X-Telegram-Init-Data.
 """
 from __future__ import annotations
@@ -164,6 +165,33 @@ async def api_expense(request: web.Request) -> web.Response:
                               "operation": _op(dict(op))})
 
 
+async def api_income(request: web.Request) -> web.Response:
+    """Ilovadan kirim: summa va izoh (botdagi «Kirim qo‘shish» bilan bir xil)."""
+    db = request.app[DB_KEY]
+    user, error = _admin_from_request(request)
+    if error is not None:
+        return error
+    try:
+        body = await request.json()
+    except ValueError:
+        return web.json_response({"error": "Noto‘g‘ri so‘rov."}, status=400)
+    amount = body.get("amount")
+    key = str(body.get("client_key", ""))
+    if not isinstance(amount, int) or isinstance(amount, bool) or not 0 < amount <= MAX_APP_AMOUNT:
+        return web.json_response({"error": "Summa noto‘g‘ri. Musbat butun son kiriting."}, status=400)
+    if not KEY_RE.match(key):
+        return web.json_response({"error": "Noto‘g‘ri so‘rov."}, status=400)
+    try:
+        comment = parse_text(body.get("comment"))
+    except InputError as e:
+        return web.json_response({"error": str(e)}, status=400)
+    res = ledger.add_income(db, user.id, amount, comment, client_key=f"appin:{user.id}:{key}")
+    op = db.conn.execute(
+        "SELECT o.*, NULL AS counterparty FROM operations o WHERE id = ?", (res.op_id,)).fetchone()
+    return web.json_response({"ok": True, "duplicate": res.duplicate, "balance": res.balance,
+                              "operation": _op(dict(op))})
+
+
 def make_app(db: Database, config: Config) -> web.Application:
     app = web.Application()
     app[DB_KEY] = db
@@ -171,6 +199,7 @@ def make_app(db: Database, config: Config) -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/api/data", api_data)
     app.router.add_post("/api/expense", api_expense)
+    app.router.add_post("/api/income", api_income)
     return app
 
 

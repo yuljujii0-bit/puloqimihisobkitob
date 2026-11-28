@@ -254,6 +254,7 @@ Zaxira nusxa: `data/finance.db` faylini muntazam nusxalab turing. Bot ishlab tur
 ## Ilova («Ochish» tugmasi)
 
 Tizimga kirgach, chatning pastki chap burchagida **«Ochish»** tugmasi va «📱 Ilovani ochish» tugmasi chiqadi. Ular Telegram ichida to‘lov ilovalaridagiga o‘xshash ekranni ochadi. Unda quyidagilar bor:
+- **Kirim:** ilovaning o‘zidan kirim qo‘shish, botdagi tartibda: summa, keyin izoh, keyin tasdiqlash va chek. Ikki marta bosilsa ham bir marta yoziladi.
 - **O‘tkazma (+):** ilovaning o‘zidan chiqim qilish: turi (11 ta kategoriya), summa va izoh kiritiladi, tasdiqlashdan keyin chek chiqadi. Qoidalar botdagi bilan bir xil: balans yetmasa rad etiladi, ikki marta bosilsa ham bir marta yoziladi.
 - **Asosiy:** joriy balans, oy bo‘yicha kirim, chiqim va qoldiq, kunlik chiqimlar grafigi, kategoriyalar, so‘nggi operatsiyalar.
 - **Tarix:** barcha operatsiyalar kunlar bo‘yicha guruhlangan, filtr bilan (kirim, chiqim, qarz). Operatsiyani bossangiz, chek ko‘rinishidagi tafsilot ochiladi.

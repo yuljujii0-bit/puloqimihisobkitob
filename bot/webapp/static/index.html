@@ -180,7 +180,7 @@
   nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; z-index: 5;
     background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(14px);
     border-top: 1px solid var(--line); padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
-  nav .wrap { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 560px; align-items: end; }
+  nav .wrap { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; max-width: 560px; align-items: end; }
   nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
   nav button.on { color: var(--brand-1); }
   nav button.on svg.i { stroke-width: 2.3; }
@@ -248,13 +248,15 @@
   <div id="tab-home"></div>
   <div id="tab-history" hidden></div>
   <div id="tab-transfer" hidden></div>
+  <div id="tab-income" hidden></div>
   <div id="tab-debts" hidden></div>
 </main>
 
 <nav id="nav" hidden><div class="wrap">
   <button data-tab="home" class="on"><svg class="i" data-icon-svg="home"></svg>Asosiy</button>
-  <button data-tab="history"><svg class="i" data-icon-svg="history"></svg>Tarix</button>
+  <button data-tab="income"><svg class="i" data-icon-svg="arrowIn"></svg>Kirim</button>
   <button data-tab="transfer" class="fab"><span><svg class="i" data-icon-svg="plus"></svg></span>O‘tkazma</button>
+  <button data-tab="history"><svg class="i" data-icon-svg="history"></svg>Tarix</button>
   <button data-tab="debts"><svg class="i" data-icon-svg="repeat"></svg>Qarzlar</button>
 </div></nav>
 
@@ -373,7 +375,8 @@
 
   /* ---------- ma’lumot ---------- */
   const newForm = () => ({ category: null, amount: 0, comment: "", key: uid(), busy: false });
-  let state = { month: null, data: null, tab: "home", filter: "all", form: newForm() };
+  const newIncome = () => ({ amount: 0, comment: "", key: uid(), busy: false });
+  let state = { month: null, data: null, tab: "home", filter: "all", form: newForm(), inc: newIncome() };
 
   async function load(month) {
     if (!state.data) $("loading").hidden = false;
@@ -574,10 +577,78 @@
     }
   }
 
+  /* ---------- Kirim qo‘shish (botdagi tartib: summa -> izoh) ---------- */
+  function renderIncome(d) {
+    const f = state.inc;
+    $("tab-income").innerHTML = `
+      <div class="form-title">Kirim qo‘shish</div>
+      <div class="form-sub">Summa balansingizga qo‘shiladi va «Tarix»da ko‘rinadi.</div>
+      <div class="section"><div class="step"><b>1</b>Qancha kirim qo‘shiladi?</div>
+        <label class="amount-box"><input id="incAmount" inputmode="numeric" autocomplete="off" placeholder="0" value="${f.amount ? group(f.amount) : ""}"><span>so‘m</span></label>
+        <div class="hint"><span>Hozirgi balans</span><span class="num">${money(d.balance)}</span></div></div>
+      <div class="section"><div class="step"><b>2</b>Izoh</div>
+        <textarea id="incComment" maxlength="500" placeholder="Masalan: oylik tushum">${esc(f.comment)}</textarea></div>
+      <button class="primary" id="incSubmit">${icon("check")} Davom etish</button>`;
+    const inp = $("incAmount");
+    inp.oninput = () => {
+      const digits = inp.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 13);
+      f.amount = digits ? Number(digits) : 0; inp.value = digits ? group(f.amount) : ""; validateIncome();
+    };
+    $("incComment").oninput = (e) => { f.comment = e.target.value; validateIncome(); };
+    $("incSubmit").onclick = confirmIncome;
+    validateIncome();
+  }
+  function validateIncome() {
+    const f = state.inc, btn = $("incSubmit");
+    if (btn) btn.disabled = !(f.amount > 0 && f.comment.trim());
+  }
+  function confirmIncome() {
+    const f = state.inc, st = TYPE.income;
+    openSheet(`<div class="grab"></div>${badge(st.ic, st.g)}
+      <div class="sum num pos">${money(f.amount, true)}</div><div class="what">Kirim</div>
+      <div class="receipt">
+        <div class="kv"><span>Izoh</span><span>${esc(f.comment.trim())}</span></div>
+        <div class="kv"><span>Hozirgi balans</span><span class="num">${money(state.data.balance)}</span></div>
+        <div class="kv"><span>Keyingi balans</span><span class="num">${money(state.data.balance + f.amount)}</span></div>
+      </div>
+      <div id="sheetErr"></div>
+      <button class="primary" id="confirmBtn">${icon("check")} Tasdiqlash</button>
+      <button class="ghost" id="cancelBtn">Bekor qilish</button>`);
+    $("cancelBtn").onclick = closeSheet;
+    $("confirmBtn").onclick = submitIncome;
+  }
+  async function submitIncome() {
+    const f = state.inc, btn = $("confirmBtn");
+    if (f.busy) return; f.busy = true; btn.disabled = true; btn.textContent = "Saqlanmoqda…";
+    try {
+      const res = await fetch("api/income", { method: "POST", headers: headers(),
+        body: JSON.stringify({ amount: f.amount, comment: f.comment.trim(), client_key: f.key }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Saqlab bo‘lmadi.");
+      haptic("ok");
+      const op = body.operation;
+      openSheet(`<div class="grab"></div><div class="success">${icon("check")}</div>
+        <div class="sum num pos">${money(op.delta, true)}</div><div class="what">Kirim saqlandi!</div>
+        <div class="receipt">
+          <div class="kv"><span>Summa</span><span class="num">${money(op.amount)}</span></div>
+          <div class="kv"><span>Izoh</span><span>${esc(op.comment)}</span></div>
+          <div class="kv"><span>Sana-vaqt</span><span>${fullDate(op.ts)}</span></div>
+          <div class="kv"><span>Operatsiya ID</span><span>#${op.id}</span></div>
+          <div class="kv"><span>Yangi balans</span><span class="num">${money(body.balance)}</span></div>
+        </div>
+        <button class="primary" id="doneBtn">Tayyor</button>`);
+      state.inc = newIncome();
+      $("doneBtn").onclick = () => { closeSheet(); state.tab = "home"; load(state.month); };
+    } catch (e) {
+      haptic("err"); f.busy = false; btn.disabled = false; btn.innerHTML = `${icon("check")} Qayta urinish`;
+      $("sheetErr").innerHTML = `<div class="err-box">${icon("alert")}<span>${esc(e.message)}</span></div>`;
+    }
+  }
+
   /* ---------- pastki oyna ---------- */
   function openSheet(html) { $("sheet").innerHTML = html; $("sheetBg").classList.add("open"); }
   function closeSheet() { $("sheetBg").classList.remove("open"); }
-  $("sheetBg").onclick = (e) => { if (e.target === $("sheetBg") && !state.form.busy) closeSheet(); };
+  $("sheetBg").onclick = (e) => { if (e.target === $("sheetBg") && !state.form.busy && !state.inc.busy) closeSheet(); };
   function showOp(op) {
     const rows = [["Turi", op.type_label], op.type === "expense" ? ["Kategoriya", op.category_label] : null,
       op.counterparty ? ["Tomon", op.counterparty] : null, ["Izoh", op.comment || "—"], ["Sana-vaqt", fullDate(op.ts)], ["Operatsiya ID", `#${op.id}`]].filter(Boolean);
@@ -593,8 +664,8 @@
   }
   function setTab(tab) {
     state.tab = tab;
-    ["home", "history", "transfer", "debts"].forEach(t => $(`tab-${t}`).hidden = t !== tab);
-    $("hero").hidden = tab === "transfer";
+    ["home", "history", "transfer", "income", "debts"].forEach(t => $(`tab-${t}`).hidden = t !== tab);
+    $("hero").hidden = tab === "transfer" || tab === "income";
     document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
     window.scrollTo({ top: 0 }); haptic();
   }
@@ -608,7 +679,7 @@
     $("monthLabel").textContent = d.month_label;
     $("balance").textContent = money(d.balance);
     $("next").disabled = d.is_current_month;
-    renderHome(d); renderHistory(d); renderTransfer(d); renderDebts(d);
+    renderHome(d); renderHistory(d); renderTransfer(d); renderIncome(d); renderDebts(d);
     bind(); setTab(state.tab);
   }
   $("prev").onclick = () => shiftMonth(-1);

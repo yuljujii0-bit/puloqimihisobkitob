@@ -97,3 +97,31 @@ def test_api_expense(setup):
     assert _post(db, h, dict(body, client_key="k5k5k5k5k5", amount="100"))[0] == 400
     assert _post(db, h, dict(body, client_key="k6k6k6k6k6", amount=-5))[0] == 400
     assert ledger.balance(db, aid) == 750_000
+
+
+def _post_to(db, path, headers, body):
+    cfg = Config(bot_token=TOKEN, db_path=":memory:", tz=__import__("zoneinfo").ZoneInfo("Asia/Tashkent"),
+                 allow_negative_balance=False, webapp_url="https://example.org", admin_ids=frozenset({60}))
+
+    async def go():
+        async with TestClient(TestServer(make_app(db, cfg))) as client:
+            resp = await client.post(path, json=body, headers=headers)
+            return resp.status, await resp.json()
+    return asyncio.run(go())
+
+
+def test_api_income(setup):
+    db, aid = setup["db"], setup["admin_id"]
+    body = {"amount": 2_500_000, "comment": "Oylik tushum", "client_key": "income12345"}
+    assert _post_to(db, "/api/income", {}, body)[0] == 401
+    assert _post_to(db, "/api/income", {"X-Telegram-Init-Data": init_data(51)}, body)[0] == 403
+    h = {"X-Telegram-Init-Data": init_data(60)}
+    status, d = _post_to(db, "/api/income", h, body)
+    assert status == 200 and d["balance"] == 2_500_000
+    assert d["operation"]["type"] == "income" and d["operation"]["comment"] == "Oylik tushum"
+    status, d = _post_to(db, "/api/income", h, body)                     # takroriy bosish
+    assert status == 200 and d["duplicate"] and ledger.balance(db, aid) == 2_500_000
+    assert _post_to(db, "/api/income", h, dict(body, client_key="inc2inc2", comment=" "))[0] == 400
+    assert _post_to(db, "/api/income", h, dict(body, client_key="inc3inc3", amount=0))[0] == 400
+    assert _post_to(db, "/api/income", h, dict(body, client_key="inc4inc4", amount="5"))[0] == 400
+    assert ledger.balance(db, aid) == 2_500_000
