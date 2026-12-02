@@ -324,3 +324,17 @@ def test_railway_config(monkeypatch):
     assert c.db_path.startswith("postgresql://") and c.webapp_port == 9123
     assert c.webapp_url == "https://finbot.up.railway.app" and c.webapp_enabled
     assert c.daily_report_time == "22:00"
+
+
+def test_expense_categories_charity_no_rent(h, setup):
+    login(h)
+    h.send(T.BTN_INCOME); h.send("100 000"); h.send("x")
+    reqs = h.send(T.BTN_EXPENSE)
+    data = inline_data(reqs)
+    assert "acat:charity" in data and "acat:rent" not in data
+    assert "Ehsonga" in str(reqs[-1].reply_markup) and "Arenda" not in str(reqs[-1].reply_markup)
+    h.press("acat:charity"); h.send("20 000")
+    assert "Kategoriya: Ehsonga" in texts(h.send("Masjidga"))
+    h.send(T.BTN_EXPENSE)
+    assert "Noma’lum kategoriya" in str(h.press("acat:rent"))  # eski «Arenda» tugmasi ishlamaydi
+    assert ledger.balance(setup["db"], setup["admin_id"]) == 80_000

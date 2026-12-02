@@ -138,7 +138,7 @@ Railway'da bot kompyuteringiz o‘chiq bo‘lsa ham doim ishlaydi. Ma’lumotlar
 
 **Menyu:**
 - «Kirim qo‘shish»: summa, izoh. Balansga qo'shiladi va yangi balans ko'rsatiladi.
-- «Chiqim qo‘shish»: 11 ta kategoriya, summa, izoh. Balansdan ayriladi. Balans yetmasa ogohlantiradi va rad etadi (sozlanadi).
+- «Chiqim qo‘shish»: 11 ta kategoriya (Gaz, Svet, Suv, Oziq-ovqat, Mashina, O‘zimga, Xotinimga, Onamga, Bolalarim o‘qishiga, Ehsonga, Boshqa), summa, izoh. Balansdan ayriladi. Balans yetmasa ogohlantiradi va rad etadi (sozlanadi).
 - «Balans»: jami kirim, jami chiqim, qarz harakatlari va hozirgi qoldiq.
 - «Hisobot»: kunlik, oy boshidan bugungacha, oy o'rtasigacha (1–15), to'liq oy yoki ixtiyoriy sana oralig'i uchun hisobot. Unda jami kirim, jami chiqim, sof o'zgarish, yakuniy balans, kategoriyalar kunlar bo'yicha va barcha operatsiyalar ro'yxati bor. «Hisobotni yuklash» tugmasi Excel (.xlsx) yoki PDF fayl yuboradi.
 - **Kunlik hisobot:** har kuni soat 22:00 da (`DAILY_REPORT_TIME`, `TIMEZONE` bo‘yicha) bot o‘zi xabar va Excel fayl yuboradi: bugun qancha pul sarflandi, nimalarga (kategoriyalar va ulushi), har bir chiqim (vaqt, kategoriya, izoh, summa), bugungi kirim va kun oxiridagi balans. Bugun hech qanday operatsiya bo‘lmasa, faqat qisqa xabar keladi. Hisobot `ADMIN_ID` dagi chatga yuboriladi, bir kunda bir marta.

@@ -31,11 +31,11 @@ ADMIN_EXPENSE_CATEGORIES: dict[str, str] = {
     "water": "Suv",
     "food": "Oziq-ovqat",
     "car": "Mashina",
-    "rent": "Arenda",
     "self": "O‘zimga",
     "wife": "Xotinimga",
     "mother": "Onamga",
     "kids_edu": "Bolalarim o‘qishiga",
+    "charity": "Ehsonga",
     "other": "Boshqa",
 }
 
@@ -56,7 +56,13 @@ DEBT_STATUS: dict[str, str] = {
 }
 
 
+# Olib tashlangan kategoriyalar: eski yozuvlar tarix va hisobotlarda shu nom bilan ko‘rinadi
+LEGACY_EXPENSE_CATEGORIES: dict[str, str] = {
+    "rent": "Arenda",
+}
+
+
 def admin_category_label(category: str | None) -> str:
     if not category:
         return ""
-    return ADMIN_EXPENSE_CATEGORIES.get(category, category)
+    return ADMIN_EXPENSE_CATEGORIES.get(category) or LEGACY_EXPENSE_CATEGORIES.get(category, category)

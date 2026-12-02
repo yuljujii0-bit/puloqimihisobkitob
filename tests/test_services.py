@@ -311,3 +311,11 @@ def test_copy_sqlite_to_postgres(tmp_path):
     with pytest.raises(MigrationError):
         copy_database(src, dst)                       # bo‘sh bo‘lmagan bazaga ko‘chirilmaydi
     src.close(); dst.close()
+
+
+def test_old_rent_operations_still_labelled(setup):
+    from bot.texts import admin_category_label
+    db, aid = setup["db"], setup["admin_id"]
+    with pytest.raises(ValueError):
+        ledger.add_expense(db, aid, "rent", 1, "x", allow_negative=True)  # yangi Arenda chiqimi yo‘q
+    assert admin_category_label("rent") == "Arenda" and admin_category_label("charity") == "Ehsonga"
